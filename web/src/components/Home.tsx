@@ -1,6 +1,7 @@
 import { lazy, Suspense, type FormEvent } from 'react'
 import type { Repo, RepoMap } from '../api'
 import { EXAMPLES } from '../examples'
+import { AddRepo } from './AddRepo'
 
 const StarMap = lazy(() => import('./StarMap'))
 
@@ -15,9 +16,10 @@ type Props = {
   onRepo: (repo: Repo) => void
   onQuestion: (q: string) => void
   onAsk: (q: string) => void
+  onAdded: (repo: Repo) => void
 }
 
-export function Home({ repos, repo, map, question, show3d, reducedMotion, loadError, onRepo, onQuestion, onAsk }: Props) {
+export function Home({ repos, repo, map, question, show3d, reducedMotion, loadError, onRepo, onQuestion, onAsk, onAdded }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (question.trim().length >= 3) onAsk(question.trim())
@@ -48,6 +50,7 @@ export function Home({ repos, repo, map, question, show3d, reducedMotion, loadEr
                 </button>
               ))}
             </div>
+            <AddRepo onAdded={onAdded} />
           </div>
 
           <form className="field" onSubmit={submit}>

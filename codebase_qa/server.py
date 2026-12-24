@@ -5,6 +5,7 @@ Run with:  uvicorn codebase_qa.server:app --port 8000
 
 import json
 import os
+import queue
 import threading
 import time
 from collections import defaultdict, deque
@@ -27,12 +28,15 @@ from .search import KeywordSearch, Searcher  # noqa: E402
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 MAX_QUESTION = 300
 ASKS_PER_HOUR = int(os.getenv("ASKS_PER_HOUR", "20"))
+INDEXES_PER_HOUR = int(os.getenv("INDEXES_PER_HOUR", "3"))
 
 app = FastAPI(title="Codebase Q&A")
 
 # One question at a time: the free Gemini tier allows 15 requests a minute.
 _one_at_a_time = threading.Lock()
+_one_index_at_a_time = threading.Lock()
 _recent: dict[str, deque] = defaultdict(deque)
+_recent_indexes: dict[str, deque] = defaultdict(deque)
 
 
 @lru_cache
@@ -70,17 +74,7 @@ def _model():
 
 @app.get("/api/repos")
 def repos() -> list[dict]:
-    out = []
-    for repo in _repos():
-        chunks = _chunks(repo)
-        owner, name = repo.split("__", 1)
-        out.append({
-            "id": repo,
-            "name": f"{owner}/{name}",
-            "files": len({c.path for c in chunks}),
-            "chunks": len(chunks),
-        })
-    return out
+    return [_summary(repo) for repo in _repos()]
 
 
 @app.get("/api/repos/{repo}/map")
@@ -107,14 +101,74 @@ class Question(BaseModel):
     question: str = Field(min_length=3, max_length=MAX_QUESTION)
 
 
-def _allow(client: str) -> bool:
-    now, window = time.monotonic(), _recent[client]
+def _allow(client: str, log: dict[str, deque] | None = None, limit: int | None = None) -> bool:
+    log = _recent if log is None else log
+    limit = ASKS_PER_HOUR if limit is None else limit
+    now, window = time.monotonic(), log[client]
     while window and now - window[0] > 3600:
         window.popleft()
-    if len(window) >= ASKS_PER_HOUR:
+    if len(window) >= limit:
         return False
     window.append(now)
     return True
+
+
+def _summary(repo: str) -> dict:
+    chunks = _chunks(repo)
+    owner, name = repo.split("__", 1)
+    return {"id": repo, "name": f"{owner}/{name}", "files": len({c.path for c in chunks}), "chunks": len(chunks)}
+
+
+class NewRepo(BaseModel):
+    url: str = Field(min_length=10, max_length=200)
+
+
+@app.post("/api/repos")
+def add_repo(body: NewRepo, request: Request) -> StreamingResponse:
+    """Index a public GitHub repo, streaming progress, then its summary."""
+    from .indexer import index_repo
+    from .repo import normalize_url, repo_id
+
+    try:
+        rid = repo_id(normalize_url(body.url))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+    if rid in _repos():
+        return StreamingResponse(iter([_sse({"type": "done", "repo": _summary(rid)})]), media_type="text/event-stream")
+    client = request.client.host if request.client else "unknown"
+    if not _allow(client, _recent_indexes, INDEXES_PER_HOUR):
+        raise HTTPException(429, f"Limit of {INDEXES_PER_HOUR} new repositories an hour reached.")
+
+    def stream():
+        if not _one_index_at_a_time.acquire(blocking=False):
+            yield _sse({"type": "progress", "stage": "queued", "detail": "Waiting for another repository to finish"})
+            _one_index_at_a_time.acquire()
+        events: queue.Queue = queue.Queue()
+        outcome: dict = {}
+
+        def work():
+            try:
+                outcome["repo"] = index_repo(body.url, lambda e: events.put({"type": "progress", **e}))
+            except ValueError as error:
+                outcome["error"] = str(error)
+            except Exception:
+                outcome["error"] = "Indexing failed. Try again later."
+            finally:
+                events.put(None)
+
+        try:
+            threading.Thread(target=work, daemon=True).start()
+            while (event := events.get()) is not None:
+                yield _sse(event)
+        finally:
+            _one_index_at_a_time.release()
+        if "error" in outcome:
+            yield _sse({"type": "error", "message": outcome["error"]})
+        else:
+            _chunks.cache_clear()
+            yield _sse({"type": "done", "repo": _summary(outcome["repo"])})
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 def _sse(event: dict) -> str:

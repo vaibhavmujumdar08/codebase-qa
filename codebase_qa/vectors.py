@@ -26,7 +26,7 @@ class VectorSearch:
             )
         self.index = client.Index(INDEX)
 
-    def upload(self) -> None:
+    def upload(self, progress=lambda done, total: None) -> None:
         try:  # drop vectors for code that no longer exists
             self.index.delete(delete_all=True, namespace=self.namespace)
         except NotFoundError:
@@ -37,6 +37,7 @@ class VectorSearch:
             self.index.upsert_records(
                 namespace=self.namespace, records=records[i : i + BATCH]
             )
+            progress(min(i + BATCH, len(records)), len(records))
 
     def search(self, query: str, limit: int) -> list[Chunk]:
         response = self.index.search(

@@ -80,3 +80,36 @@ def test_layout_puts_folders_apart():
     a, b = built["folders"]
     gap = ((a["x"] - b["x"]) ** 2 + (a["y"] - b["y"]) ** 2 + (a["z"] - b["z"]) ** 2) ** 0.5
     assert gap > a["radius"] + b["radius"]
+
+
+def test_adding_a_repo_streams_progress_then_the_repo(client, monkeypatch, tmp_path):
+    from codebase_qa import indexer
+
+    def fake_index(url, progress):
+        progress({"stage": "cloning", "detail": "Downloading the code"})
+        folder = tmp_path / "acme__new"
+        (folder / "repo").mkdir(parents=True)
+        chunks = chunk_source("a.py", "x = 1\n")
+        (folder / "chunks.json").write_text(json.dumps([c.__dict__ for c in chunks]))
+        return "acme__new"
+
+    monkeypatch.setattr(indexer, "index_repo", fake_index)
+    got = events(client.post("/api/repos", json={"url": "github.com/acme/new/tree/main"}))
+    assert [e["type"] for e in got] == ["progress", "done"]
+    assert got[-1]["repo"]["name"] == "acme/new"
+    # Already indexed: answered at once, without indexing again.
+    assert [e["type"] for e in events(client.post("/api/repos", json={"url": "https://github.com/acme/pay"}))] == ["done"]
+
+
+def test_adding_a_repo_reports_errors_and_limits(client, monkeypatch):
+    from codebase_qa import indexer
+
+    def too_big(url, progress):
+        raise ValueError("It has 9,999 pieces of code; the limit is 3,000.")
+
+    monkeypatch.setattr(indexer, "index_repo", too_big)
+    got = events(client.post("/api/repos", json={"url": "https://github.com/acme/huge"}))
+    assert got == [{"type": "error", "message": "It has 9,999 pieces of code; the limit is 3,000."}]
+    assert client.post("/api/repos", json={"url": "https://gitlab.com/a/b"}).status_code == 422
+    monkeypatch.setattr(server, "INDEXES_PER_HOUR", 0)
+    assert client.post("/api/repos", json={"url": "https://github.com/acme/other"}).status_code == 429

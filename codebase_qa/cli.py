@@ -4,16 +4,15 @@ import argparse
 import json
 import os
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from .chunker import Chunk, chunk_repo  # noqa: E402  (settings must load first)
+from .chunker import Chunk  # noqa: E402  (settings must load first)
 from .evaluate import evaluate  # noqa: E402
-from .repo import DATA_DIR, clone, repo_id  # noqa: E402
+from .repo import DATA_DIR, repo_id  # noqa: E402
 from .search import HybridSearch, KeywordSearch, Searcher  # noqa: E402
 
 
@@ -37,17 +36,14 @@ def _load(url: str) -> tuple[Path, list[Chunk]]:
 
 
 def index(url: str) -> None:
-    root = clone(url)
-    chunks = chunk_repo(root)
-    (root.parent / "chunks.json").write_text(json.dumps([asdict(c) for c in chunks]))
-    print(f"{len(chunks)} chunks from {len({c.path for c in chunks})} files")
-    if os.getenv("PINECONE_API_KEY"):
-        from .vectors import VectorSearch
+    from .indexer import index_repo
 
-        VectorSearch(repo_id(url), chunks).upload()
-        print("Uploaded to Pinecone. New vectors can take a few seconds to appear.")
-    else:
-        print("PINECONE_API_KEY is not set, so only keyword search is available.")
+    try:
+        rid = index_repo(url, lambda event: print(event["detail"]))
+    except ValueError as error:
+        sys.exit(str(error))
+    chunks = json.loads((DATA_DIR / rid / "chunks.json").read_text())
+    print(f"{len(chunks)} chunks from {len({c['path'] for c in chunks})} files")
 
 
 def _grade(args, root: Path, chunks: list[Chunk], searcher: Searcher) -> None:

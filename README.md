@@ -25,6 +25,11 @@ On phones, and in browsers without WebGL, the map becomes a list of the files th
 looked at. With "reduce motion" on, nothing rotates and the camera jumps instead of
 flying.
 
+- **Any public repo:** paste a GitHub link to index it, with progress shown on the page.
+  To protect the free Pinecone quota, a repo must be under 150 MB and 3,000 pieces of
+  code (about 660,000 tokens), only one is indexed at a time, each visitor may add 3 an
+  hour, at most 20 are kept, and indexing stops for the month at 4 million embedding
+  tokens. All of these can be changed with environment variables in `codebase_qa/indexer.py`.
 - **Server:** FastAPI (`codebase_qa/server.py`) streams agent steps as server-sent
   events. It answers one question at a time, because of the free Gemini rate limit,
   and allows each visitor 20 questions an hour (`ASKS_PER_HOUR`).
@@ -118,5 +123,5 @@ Full answers and verdicts are in `evals/results/`.
 
 ## Tests
 
-    python -m pytest                 # 32 tests: search, agent, grading and the API
+    python -m pytest                 # 43 tests: search, agent, grading, indexing and the API
     cd web && npx tsc -b && npm run lint

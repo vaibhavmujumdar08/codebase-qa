@@ -148,6 +148,12 @@ export default function App() {
           onRepo={(r) => { setRepo(r); setQuestion('') }}
           onQuestion={setQuestion}
           onAsk={start}
+          onAdded={(added) => {
+            setRepos((list) => [...(list ?? []).filter((r) => r.id !== added.id), added].sort((a, b) => a.name.localeCompare(b.name)))
+            setRepo(added)
+            setQuestion('')
+            setTimeout(() => document.getElementById('question')?.focus(), 0)
+          }}
         />
       )}
     </div>

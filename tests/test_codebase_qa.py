@@ -281,3 +281,71 @@ def test_check_judge_pairs_each_answer_with_another_question():
 
     assert check_judge(results, questions, chunks, judge) == 1.0
     assert pairs == [("q2", "answer 0"), ("q1", "answer 1")]
+
+
+# Adding repositories
+
+
+from codebase_qa import indexer  # noqa: E402
+from codebase_qa.repo import normalize_url  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["github.com/psf/requests", "https://www.github.com/psf/requests.git", "https://github.com/psf/requests/tree/main/src"],
+)
+def test_links_are_normalized(text):
+    assert normalize_url(text) == "https://github.com/psf/requests"
+
+
+@pytest.mark.parametrize("text", ["psf/requests", "https://gitlab.com/a/b", "https://github.com/onlyowner"])
+def test_other_links_are_rejected(text):
+    with pytest.raises(ValueError):
+        normalize_url(text)
+
+
+@pytest.fixture
+def data_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(indexer, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(indexer, "github_info", lambda url: {"full_name": "acme/pay", "size_kb": 10})
+    monkeypatch.delenv("PINECONE_API_KEY", raising=False)
+    return tmp_path
+
+
+def fake_clone(source: str):
+    def clone(url):
+        root = indexer.DATA_DIR / indexer.repo_id(url) / "repo"
+        root.mkdir(parents=True)
+        (root / "pay.py").write_text(source)
+        return root
+    return clone
+
+
+def test_index_repo_saves_chunks_last(data_dir, monkeypatch):
+    monkeypatch.setattr(indexer, "clone", fake_clone("def retry():\n    return 3\n"))
+    stages = []
+    assert indexer.index_repo("github.com/acme/pay", lambda e: stages.append(e["stage"])) == "acme__pay"
+    assert stages == ["checking", "cloning", "splitting"]
+    assert (data_dir / "acme__pay" / "chunks.json").exists()
+
+
+def test_index_repo_refuses_and_cleans_up_when_too_big(data_dir, monkeypatch):
+    monkeypatch.setattr(indexer, "MAX_CHUNKS", 1)
+    monkeypatch.setattr(indexer, "clone", fake_clone("def a():\n    pass\n\n\ndef b():\n    pass\n"))
+    with pytest.raises(ValueError, match="limit is 1"):
+        indexer.index_repo("github.com/acme/pay")
+    assert not (data_dir / "acme__pay").exists()
+
+
+def test_index_repo_checks_size_and_monthly_allowance(data_dir, monkeypatch):
+    monkeypatch.setattr(indexer, "github_info", lambda url: {"full_name": "acme/pay", "size_kb": 10**7})
+    with pytest.raises(ValueError, match="MB"):
+        indexer.index_repo("github.com/acme/pay")
+
+    monkeypatch.setattr(indexer, "github_info", lambda url: None)
+    monkeypatch.setattr(indexer, "clone", fake_clone("x = 1\n"))
+    monkeypatch.setenv("PINECONE_API_KEY", "test")
+    monkeypatch.setattr(indexer, "MONTHLY_TOKENS", 0)
+    with pytest.raises(ValueError, match="allowance"):
+        indexer.index_repo("github.com/acme/pay")
+    assert not (data_dir / "acme__pay").exists()
