@@ -14,6 +14,31 @@ cite the exact files and lines.
 4. **Check.** Every citation is compared with the lines the agent was actually shown.
    Any that don't match are listed as unverified.
 
+## Web page
+
+The repo is drawn as a 3D star map, one star per file, grouped by folder. While the
+agent works, the page streams each step: files that match a search glow cyan, opened
+files turn amber, and a line runs to each from your question. Clicking a citation flies
+the camera to that file and opens the cited lines.
+
+On phones, and in browsers without WebGL, the map becomes a list of the files the agent
+looked at. With "reduce motion" on, nothing rotates and the camera jumps instead of
+flying.
+
+- **Server:** FastAPI (`codebase_qa/server.py`) streams agent steps as server-sent
+  events. It answers one question at a time, because of the free Gemini rate limit,
+  and allows each visitor 20 questions an hour (`ASKS_PER_HOUR`).
+- **Page:** React, TypeScript, Vite and React Three Fiber (`web/`).
+
+Run both in development:
+
+    uvicorn codebase_qa.server:app --port 8000      # API
+    cd web && npm install && npm run dev             # page on http://localhost:5180
+
+Or build the page once and let the API serve it on port 8000:
+
+    cd web && npm run build
+
 ## Setup
 
     python3 -m venv .venv && source .venv/bin/activate
@@ -93,4 +118,5 @@ Full answers and verdicts are in `evals/results/`.
 
 ## Tests
 
-    python -m pytest
+    python -m pytest                 # 32 tests: search, agent, grading and the API
+    cd web && npx tsc -b && npm run lint

@@ -7,3 +7,6 @@ tree-sitter-javascript
 tree-sitter-typescript
 python-dotenv
 pytest
+fastapi
+uvicorn[standard]
+httpx

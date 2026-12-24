@@ -123,6 +123,8 @@ def test_files_outside_the_repo_are_not_readable(tmp_path):
 class ScriptedModel(GenericFakeChatModel):
     """Plays back fixed replies in place of Gemini."""
 
+    disable_streaming: bool = True  # the fake model cannot stream a tool call
+
     def bind_tools(self, tools, **kwargs):
         return self
 
