@@ -77,6 +77,9 @@ export default function App() {
     setFocus(null)
     setCite(null)
     setRun(freshRun(q))
+    // Give the question screen its own history entry, so the browser's Back
+    // button (and the back gesture on phones) returns home instead of leaving.
+    if (history.state?.view !== 'ask') history.pushState({ view: 'ask' }, '')
     window.scrollTo({ top: 0 })
     ask(repo.id, q, (event) => {
       setRun((r) => (r ? apply(r, event) : r))
@@ -99,16 +102,24 @@ export default function App() {
     setRun((r) => (r ? { ...r, running: false, error: { kind: 'stopped', message: 'You stopped this question.' } } : r))
   }
 
-  const home = () => {
+  const home = useCallback(() => {
     abort.current?.abort()
     setRun(null)
     setFocus(null)
     setCite(null)
-  }
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('popstate', home)
+    return () => window.removeEventListener('popstate', home)
+  }, [home])
+
+  // The on-page Back button goes through history too, so the two stay in step.
+  const back = () => (history.state?.view === 'ask' ? history.back() : home())
 
   return (
     <div className="app">
-      <Header onHome={home} />
+      <Header onHome={run ? back : home} />
       {run && repo ? (
         <AskView
           repo={repo}
@@ -122,7 +133,8 @@ export default function App() {
           onFocus={setFocus}
           onStop={stop}
           onAsk={start}
-          onEdit={() => { setRun(null); setTimeout(() => document.getElementById('question')?.focus(), 0) }}
+          onBack={back}
+          onEdit={() => { back(); setTimeout(() => document.getElementById('question')?.focus(), 0) }}
         />
       ) : (
         <Home

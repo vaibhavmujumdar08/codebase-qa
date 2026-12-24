@@ -36,9 +36,10 @@ type Props = {
   onStop: () => void
   onAsk: (q: string) => void
   onEdit: () => void
+  onBack: () => void
 }
 
-export function AskView({ repo, map, run, show3d, reducedMotion, focus, cite, onCite, onFocus, onStop, onAsk, onEdit }: Props) {
+export function AskView({ repo, map, run, show3d, reducedMotion, focus, cite, onCite, onFocus, onStop, onAsk, onEdit, onBack }: Props) {
   const [next, setNext] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -55,6 +56,12 @@ export function AskView({ repo, map, run, show3d, reducedMotion, focus, cite, on
   return (
     <>
       <div className="qbar">
+        <button type="button" className="back" onClick={onBack}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M10 3 L5 8 L10 13" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Back
+        </button>
         <span className="repo-tag mono">{repo.name}</span>
         <h1 className="qtext">{run.question}</h1>
       </div>

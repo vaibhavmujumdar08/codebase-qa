@@ -87,6 +87,8 @@ code, .mono, .code-body, .answer-code { font-family: 'JetBrains Mono', ui-monosp
 
 /* Asking */
 .qbar { max-width: 1400px; margin: 0 auto; padding: 16px 32px 0; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); cursor: pointer; font-size: 14px; }
+.back:hover { border-color: var(--muted); }
 .repo-tag { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
 .qtext { font-size: 18px; font-weight: 500; }
 .ask { max-width: 1400px; margin: 0 auto; padding: 20px 32px 40px; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
