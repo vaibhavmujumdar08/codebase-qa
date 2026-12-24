@@ -3,6 +3,8 @@ import { ask, fetchMap, fetchRepos, type AgentEvent, type Repo, type RepoMap } f
 import { splitCitations, type Citation } from './citations'
 import { AskView, type Run } from './components/AskView'
 import { Header } from './components/Header'
+import { PATHS, type Page } from './pages'
+import { HowItWorks } from './components/HowItWorks'
 import { Home } from './components/Home'
 import { canUseWebGL, useNarrow, useReducedMotion } from './hooks'
 
@@ -31,7 +33,10 @@ function apply(run: Run, event: AgentEvent): Run {
   }
 }
 
+const pageFromPath = (): Page => (location.pathname.startsWith(PATHS.how) ? 'how' : 'home')
+
 export default function App() {
+  const [page, setPage] = useState<Page>(pageFromPath)
   const [repos, setRepos] = useState<Repo[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [repo, setRepo] = useState<Repo | null>(null)
@@ -102,24 +107,37 @@ export default function App() {
     setRun((r) => (r ? { ...r, running: false, error: { kind: 'stopped', message: 'You stopped this question.' } } : r))
   }
 
-  const home = useCallback(() => {
+  const reset = useCallback(() => {
     abort.current?.abort()
     setRun(null)
     setFocus(null)
     setCite(null)
   }, [])
 
+  // Browser Back and Forward: show the page the address now names.
   useEffect(() => {
-    window.addEventListener('popstate', home)
-    return () => window.removeEventListener('popstate', home)
-  }, [home])
+    const onPop = () => {
+      reset()
+      setPage(pageFromPath())
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [reset])
+
+  const go = (target: Page) => {
+    const leaving = run !== null || target !== page
+    reset()
+    if (leaving) history.pushState({ view: target }, '', PATHS[target])
+    setPage(target)
+    window.scrollTo({ top: 0 })
+  }
 
   // The on-page Back button goes through history too, so the two stay in step.
-  const back = () => (history.state?.view === 'ask' ? history.back() : home())
+  const back = () => (history.state?.view === 'ask' ? history.back() : go('home'))
 
   return (
     <div className="app">
-      <Header onHome={run ? back : home} />
+      <Header current={run ? null : page} onNavigate={go} />
       {run && repo ? (
         <AskView
           repo={repo}
@@ -136,6 +154,8 @@ export default function App() {
           onBack={back}
           onEdit={() => { back(); setTimeout(() => document.getElementById('question')?.focus(), 0) }}
         />
+      ) : page === 'how' ? (
+        <HowItWorks />
       ) : (
         <Home
           repos={repos}
