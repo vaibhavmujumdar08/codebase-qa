@@ -56,16 +56,17 @@ code, .mono, .code-body, .answer-code { font-family: 'JetBrains Mono', ui-monosp
 .panel-head h2, .small-head { font-size: 15px; font-weight: 600; }
 
 /* Home */
-.home { max-width: 1280px; margin: 0 auto; padding: 56px 32px 40px; display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+.home { max-width: 1280px; margin: 0 auto; padding: 56px 32px 40px; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
 .home-left { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
 .home h1 { font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: clamp(34px, 4.5vw, 48px); line-height: 1.1; }
 .lede { color: var(--muted); font-size: 18px; margin: 16px 0 0; max-width: 520px; }
 .field { display: flex; flex-direction: column; gap: 10px; }
 .label { font-size: 13px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
-.repo-cards { display: flex; flex-wrap: wrap; gap: 12px; }
-.repo-card { flex: 1 1 200px; display: flex; flex-direction: column; gap: 8px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; cursor: pointer; }
+.repo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.repo-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; cursor: pointer; }
 .repo-card[aria-pressed='true'] { border: 2px solid var(--cyan); padding: 15px 17px; }
-.repo-top { display: flex; justify-content: space-between; gap: 8px; }
+.repo-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.repo-top .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .ask-row input { flex: 1 1 240px; min-width: 0; min-height: 52px; padding: 0 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 16px; }
 .ask-row input::placeholder { color: #7d8aa6; }
@@ -81,7 +82,9 @@ code, .mono, .code-body, .answer-code { font-family: 'JetBrains Mono', ui-monosp
 @keyframes slide { from { margin-left: 0; } to { margin-left: 70%; } }
 @media (prefers-reduced-motion: reduce) { .bar i { animation: none; width: 100%; opacity: 0.5; } }
 .examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.home-map { flex: 1 1 460px; padding: 12px; }
+.home-map { flex: 1 1 460px; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.home-map .code-panel { margin-top: 8px; }
+.home-map .code-body { max-height: 320px; }
 .map-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; padding: 4px 6px 8px; }
 .facts { max-width: 1280px; margin: 0 auto; padding: 8px 32px 56px; display: flex; flex-direction: column; gap: 14px; }
 .fact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
@@ -110,7 +113,10 @@ code, .mono, .code-body, .answer-code { font-family: 'JetBrains Mono', ui-monosp
 .map { position: relative; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .map-label { position: absolute; left: 0; top: 0; white-space: nowrap; user-select: none; font-size: 12px; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); will-change: transform; }
-.map-label--folder { color: var(--muted); }
+.map-label--folder { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(18, 26, 46, 0.82); border: 1px solid var(--line); color: var(--text); text-shadow: none; font-weight: 500; }
+.map-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.map-count { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.map-count::before { content: '· '; }
 .map-label--cyan, .map-label--amber, .map-label--plain { font-family: 'JetBrains Mono', monospace; padding-left: 4px; }
 .map-label--cyan { color: var(--cyan); } .map-label--amber { color: var(--amber); } .map-label--plain { color: var(--star); }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); }

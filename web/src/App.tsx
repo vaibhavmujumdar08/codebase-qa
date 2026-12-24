@@ -165,7 +165,11 @@ export default function App() {
           show3d={show3d}
           reducedMotion={reducedMotion}
           loadError={loadError}
-          onRepo={(r) => { setRepo(r); setQuestion('') }}
+          onRepo={(r) => { setRepo(r); setQuestion(''); setFocus(null); setCite(null) }}
+          focus={focus}
+          file={cite}
+          onFile={setCite}
+          onFocus={setFocus}
           onQuestion={setQuestion}
           onAsk={start}
           onAdded={(added) => {

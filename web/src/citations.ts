@@ -39,5 +39,10 @@ function make(path: string, start: string, end?: string): Citation {
   return { path, start: s, end: e, label: `${base}:${s}${e !== s ? `–${e}` : ''}` }
 }
 
+/** Open a whole file, not a cited range: end 0 means "from the top". */
+export function fileView(path: string): Citation {
+  return { path, start: 1, end: 0, label: path.split('/').pop() ?? path }
+}
+
 export const citeKey = (c: { path: string; start: number; end: number }) =>
   `${c.path}:${c.start}${c.end !== c.start ? `-${c.end}` : ''}`

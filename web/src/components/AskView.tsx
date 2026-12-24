@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import type { Repo, RepoMap } from '../api'
-import { citeKey, type Citation } from '../citations'
+import { citeKey, fileView, type Citation } from '../citations'
 import { Answer } from './Answer'
 import { CodePanel } from './CodePanel'
 import { FileList } from './FileList'
@@ -50,7 +50,7 @@ export function AskView({ repo, map, run, show3d, reducedMotion, focus, cite, on
   }
   const pick = (path: string) => {
     onFocus(path)
-    onCite({ path, start: 1, end: 1, label: path })
+    onCite(fileView(path))
   }
 
   return (

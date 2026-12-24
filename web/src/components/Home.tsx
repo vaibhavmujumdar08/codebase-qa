@@ -1,5 +1,7 @@
 import { lazy, Suspense, type FormEvent } from 'react'
 import type { Repo, RepoMap } from '../api'
+import { fileView, type Citation } from '../citations'
+import { CodePanel } from './CodePanel'
 import { EXAMPLES } from '../examples'
 import { AddRepo } from './AddRepo'
 
@@ -17,9 +19,13 @@ type Props = {
   onQuestion: (q: string) => void
   onAsk: (q: string) => void
   onAdded: (repo: Repo) => void
+  focus: string | null
+  file: Citation | null
+  onFile: (file: Citation | null) => void
+  onFocus: (path: string | null) => void
 }
 
-export function Home({ repos, repo, map, question, show3d, reducedMotion, loadError, onRepo, onQuestion, onAsk, onAdded }: Props) {
+export function Home({ repos, repo, map, question, show3d, reducedMotion, loadError, onRepo, onQuestion, onAsk, onAdded, focus, file, onFile, onFocus }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (question.trim().length >= 3) onAsk(question.trim())
@@ -40,7 +46,7 @@ export function Home({ repos, repo, map, question, show3d, reducedMotion, loadEr
             {repos?.map((r) => (
               <button key={r.id} type="button" aria-pressed={repo?.id === r.id} className="repo-card" onClick={() => onRepo(r)}>
                 <span className="repo-top">
-                  <span className="mono">{r.name}</span>
+                  <span className="mono" title={r.name}>{r.name}</span>
                   {repo?.id === r.id && <span className="cyan small">Selected</span>}
                 </span>
                 <span className="muted small">
@@ -85,11 +91,21 @@ export function Home({ repos, repo, map, question, show3d, reducedMotion, loadEr
         <section className="panel home-map">
           <div className="map-caption muted small">
             <span>{repo ? `${repo.name}, as a star map` : 'Star map'}</span>
-            <span>Drag to turn · scroll to zoom</span>
+            {focus ? (
+              <button type="button" className="link-btn" onClick={() => { onFocus(null); onFile(null) }}>Show whole repo</button>
+            ) : (
+              <span>Click a star to read the file · drag to turn</span>
+            )}
           </div>
           {map ? (
             <Suspense fallback={<div className="map map--loading">Drawing the map…</div>}>
-              <StarMap map={map} reducedMotion={reducedMotion} label={`${repo?.name ?? 'The repository'} drawn as stars: one per file, grouped by folder.`} />
+              <StarMap
+                map={map}
+                focus={focus}
+                reducedMotion={reducedMotion}
+                onPick={(path) => { onFocus(path); onFile(fileView(path)) }}
+                label={`${repo?.name ?? 'The repository'} drawn as stars: one per file, grouped by folder. Click a star to read the file.`}
+              />
             </Suspense>
           ) : (
             <div className="map map--loading">Drawing the map…</div>
@@ -99,6 +115,9 @@ export function Home({ repos, repo, map, question, show3d, reducedMotion, loadEr
             <span>Bigger star = more code</span>
             <span>Grouped by folder</span>
           </div>
+          {repo && file && (
+            <CodePanel key={file.path} repo={repo.id} repoName={repo.name} cite={file} onClose={() => { onFile(null); onFocus(null) }} />
+          )}
         </section>
       )}
     </main>

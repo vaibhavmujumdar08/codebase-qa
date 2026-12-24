@@ -7,22 +7,28 @@ type Props = { repo: string; repoName: string; cite: Citation; onClose: () => vo
 export function CodePanel({ repo, repoName, cite, onClose }: Props) {
   const [slice, setSlice] = useState<FileSlice | null>(null)
   const [error, setError] = useState('')
+  const whole = cite.end === 0
   useEffect(() => {
     let live = true
-    fetchFile(repo, cite.path, Math.max(1, cite.start - 4), cite.end + 4)
+    fetchFile(repo, cite.path, whole ? 1 : Math.max(1, cite.start - 4), whole ? 400 : cite.end + 4)
       .then((s) => live && setSlice(s))
       .catch(() => live && setError('This file could not be loaded.'))
     return () => {
       live = false
     }
-  }, [repo, cite.path, cite.start, cite.end])
+  }, [repo, cite.path, cite.start, cite.end, whole])
 
-  const github = `https://github.com/${repoName}/blob/HEAD/${cite.path}#L${cite.start}-L${cite.end}`
+  const github = `https://github.com/${repoName}/blob/HEAD/${cite.path}` + (whole ? '' : `#L${cite.start}-L${cite.end}`)
   return (
     <section className="code-panel" aria-label={`Code from ${cite.path}`}>
       <div className="code-head">
         <span className="mono">
-          {cite.path} <span className="amber">{cite.start}–{cite.end}</span>
+          {cite.path}{' '}
+          {whole ? (
+            slice && <span className="muted">{slice.total} lines</span>
+          ) : (
+            <span className="amber">{cite.start}–{cite.end}</span>
+          )}
         </span>
         <div className="row">
           <a href={github} target="_blank" rel="noreferrer">Open on GitHub</a>
@@ -35,7 +41,7 @@ export function CodePanel({ repo, repoName, cite, onClose }: Props) {
         {slice && slice.lines.length === 0 && <p className="muted small pad">These lines are past the end of the file.</p>}
         {slice?.lines.map((line, i) => {
           const n = slice.start + i
-          const hot = n >= cite.start && n <= cite.end
+          const hot = !whole && n >= cite.start && n <= cite.end
           return (
             <div key={n} className={`code-line${hot ? ' code-line--hot' : ''}`}>
               <span className="code-num">{n}</span>
@@ -43,6 +49,9 @@ export function CodePanel({ repo, repoName, cite, onClose }: Props) {
             </div>
           )
         })}
+        {slice && whole && slice.total > slice.end && (
+          <p className="muted small pad">Showing the first {slice.end} of {slice.total} lines. Open it on GitHub to see the rest.</p>
+        )}
       </div>
     </section>
   )

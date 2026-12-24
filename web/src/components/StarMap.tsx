@@ -9,9 +9,12 @@ const AMBER = '#F5B44A'
 const CYAN = '#67E8F9'
 const STAR = '#C9D4E8'
 const FAINT = '#3A4A6E'
+// Soft hues to tell folders apart on the idle map. None is close to the
+// cyan and amber that mean "matched" and "opened" while the agent works.
+const FOLDER_HUES = ['#A5B4FC', '#F9A8D4', '#86EFAC', '#C4B5FD', '#FDA4AF', '#93C5FD', '#D9F99D', '#E9D5FF']
 
 type Vec = [number, number, number]
-type Label = { id: string; text: string; at: Vec; tone: 'folder' | 'cyan' | 'amber' | 'plain' }
+type Label = { id: string; text: string; at: Vec; tone: 'folder' | 'cyan' | 'amber' | 'plain'; count?: number; hue?: string }
 
 type Props = {
   map: RepoMap
@@ -43,8 +46,8 @@ function glow(): THREE.Texture {
 
 /** Join the files of each folder with the shortest set of lines (a minimum
  *  spanning tree), which is what makes a folder read as a constellation. */
-function constellations(map: RepoMap): Vec[][] {
-  const segments: Vec[][] = []
+function constellations(map: RepoMap): { points: Vec[]; folder: string }[] {
+  const segments: { points: Vec[]; folder: string }[] = []
   const groups = new Map<string, MapFile[]>()
   for (const f of map.files) groups.set(f.folder, [...(groups.get(f.folder) ?? []), f])
   for (const files of groups.values()) {
@@ -58,25 +61,31 @@ function constellations(map: RepoMap): Vec[][] {
           if (d < best.d) best = { d, a, i }
         })
       const [b] = rest.splice(best.i, 1)
-      segments.push([[best.a.x, best.a.y, best.a.z], [b.x, b.y, b.z]])
+      segments.push({ points: [[best.a.x, best.a.y, best.a.z], [b.x, b.y, b.z]], folder: b.folder })
       inTree.push(b)
     }
   }
   return segments
 }
 
-export default function StarMap({ map, hits = new Set(), opened = new Set(), focus = null, active = false, reducedMotion, label, onPick }: Props) {
+export default function StarMap({ map, hits = new Set(), opened: openedByAgent = new Set(), focus = null, active = false, reducedMotion, label, onPick }: Props) {
+  // A file you clicked is open too, so it lights up and gets its name like the agent's.
+  const opened = focus ? new Set([...openedByAgent, focus]) : openedByAgent
   const [hovered, setHovered] = useState<MapFile | null>(null)
+  const [pointerInside, setPointerInside] = useState(false)
   const reach = useMemo(() => Math.max(8, ...map.folders.map((f) => Math.hypot(f.x, f.y, f.z) + f.radius)), [map])
   const byPath = useMemo(() => new Map(map.files.map((f) => [f.path, f])), [map])
   const lines = useMemo(() => constellations(map), [map])
   const labelRefs = useRef(new Map<string, HTMLSpanElement>())
 
+  const hue = useMemo(() => new Map(map.folders.map((f, i) => [f.name, FOLDER_HUES[i % FOLDER_HUES.length]])), [map])
   const labels: Label[] = map.folders.map((f) => ({
     id: `folder:${f.name}`,
     text: f.name === '(root)' ? 'top level' : `${f.name}/`,
     at: [f.x, f.y + f.radius + 0.8, f.z],
     tone: 'folder',
+    count: f.files,
+    hue: active ? undefined : hue.get(f.name),
   }))
   for (const path of new Set([...opened, ...hits])) {
     const f = byPath.get(path)
@@ -88,28 +97,34 @@ export default function StarMap({ map, hits = new Set(), opened = new Set(), foc
     labels.push({ id: 'hover', text: `${hovered.path} · ${hovered.lines} lines`, at: [hovered.x + hovered.size + 0.2, hovered.y, hovered.z], tone: 'plain' })
 
   return (
-    <div className="map" role="img" aria-label={label}>
+    <div className="map" role="img" aria-label={label} onPointerEnter={() => setPointerInside(true)} onPointerLeave={() => setPointerInside(false)}>
       <Canvas camera={{ position: [0, reach * 0.35, reach * 2.1], fov: 50 }} dpr={[1, 2]}>
         <Stars radius={reach * 6} depth={reach * 2} count={1500} factor={3} saturation={0} fade speed={reducedMotion ? 0 : 0.5} />
-        {lines.map((points, i) => (
-          <Line key={i} points={points} color={FAINT} lineWidth={1} transparent opacity={active ? 0.35 : 0.6} />
+        {lines.map(({ points, folder }, i) => (
+          <Line key={i} points={points} color={active ? FAINT : hue.get(folder) ?? FAINT} lineWidth={1} transparent opacity={active ? 0.35 : 0.3} />
         ))}
         {map.files.map((file) => {
           const isOpen = opened.has(file.path)
           const isHit = hits.has(file.path) && !isOpen
-          const color = isOpen ? AMBER : isHit ? CYAN : active ? '#7F8BA6' : STAR
-          const size = file.size * 0.7
+          const color = isOpen ? AMBER : isHit ? CYAN : active ? '#7F8BA6' : hue.get(file.folder) ?? STAR
+          const isHover = hovered?.path === file.path
+          const size = file.size * 0.7 * (isHover ? 1.5 : 1)
           return (
             <group key={file.path} position={[file.x, file.y, file.z]}>
+              {/* An invisible target, larger than the star, so small stars are easy to click. */}
               <mesh
                 onClick={(e) => { e.stopPropagation(); onPick?.(file.path) }}
                 onPointerOver={(e) => { e.stopPropagation(); setHovered(file); document.body.style.cursor = 'pointer' }}
                 onPointerOut={() => { setHovered(null); document.body.style.cursor = '' }}
               >
+                <sphereGeometry args={[Math.max(file.size * 1.8, 0.4), 8, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              <mesh raycast={() => null}>
                 <sphereGeometry args={[size, 16, 16]} />
                 <meshBasicMaterial color={color} transparent opacity={isOpen || isHit ? 1 : active ? 0.5 : 0.9} />
               </mesh>
-              <sprite scale={size * (isOpen ? 9 : isHit ? 7 : 4.5)}>
+              <sprite scale={size * (isOpen ? 9 : isHit ? 7 : 4.5)} raycast={() => null}>
                 <spriteMaterial map={glow()} color={color} transparent opacity={isOpen || isHit ? 0.9 : active ? 0.15 : 0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
               </sprite>
             </group>
@@ -126,7 +141,7 @@ export default function StarMap({ map, hits = new Set(), opened = new Set(), foc
         })}
         <Rig map={map} focus={focus} reach={reach} reducedMotion={reducedMotion} />
         <Projector labels={labels} refs={labelRefs} />
-        <OrbitControls makeDefault enablePan={false} minDistance={2} maxDistance={reach * 4} autoRotate={!reducedMotion && !focus} autoRotateSpeed={0.35} enableDamping={!reducedMotion} />
+        <OrbitControls makeDefault enablePan={false} minDistance={2} maxDistance={reach * 4} autoRotate={!reducedMotion && !focus && !pointerInside} autoRotateSpeed={0.35} enableDamping={!reducedMotion} />
       </Canvas>
       <div className="labels" aria-hidden="true">
         {labels.map((l) => (
@@ -138,7 +153,9 @@ export default function StarMap({ map, hits = new Set(), opened = new Set(), foc
               else labelRefs.current.delete(l.id)
             }}
           >
+            {l.hue && <i className="map-dot" style={{ background: l.hue }} />}
             {l.text}
+            {l.count !== undefined && <span className="map-count">{l.count}</span>}
           </span>
         ))}
       </div>
@@ -151,15 +168,32 @@ function Projector({ labels, refs }: { labels: Label[]; refs: RefObject<Map<stri
   const { camera, size } = useThree()
   const v = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
-    for (const l of labels) {
+    const placed: { x: number; y: number; w: number; h: number }[] = []
+    const spots = labels.map((l) => {
+      v.set(...l.at).project(camera)
+      return { l, x: ((v.x + 1) / 2) * size.width, y: ((1 - v.y) / 2) * size.height, behind: v.z > 1 }
+    })
+    // Folder tags first, top to bottom, each nudged down past any it would cover.
+    const isFolder = (s: (typeof spots)[number]) => (s.l.tone === 'folder' ? 0 : 1)
+    spots.sort((a, b) => isFolder(a) - isFolder(b) || a.y - b.y)
+    for (const { l, x, y, behind } of spots) {
       const el = refs.current.get(l.id)
       if (!el) continue
-      v.set(...l.at).project(camera)
-      const behind = v.z > 1
-      const x = ((v.x + 1) / 2) * size.width
-      const y = ((1 - v.y) / 2) * size.height
-      const centre = l.tone === 'folder' ? 'translate(-50%, -50%)' : 'translate(0, -50%)'
-      el.style.transform = `translate(${x}px, ${y}px) ${centre}`
+      const w = el.offsetWidth
+      const h = el.offsetHeight
+      // Keep every label inside the map, so none is cut off at an edge.
+      const left = Math.min(Math.max(l.tone === 'folder' ? x - w / 2 : x, 4), size.width - w - 4)
+      let top = Math.max(y - h / 2, 4)
+      if (l.tone === 'folder') {
+        for (let tries = 0; tries < 8; tries++) {
+          const hit = placed.find((p) => left < p.x + p.w + 4 && left + w + 4 > p.x && top < p.y + p.h + 4 && top + h + 4 > p.y)
+          if (!hit) break
+          top = hit.y + hit.h + 4
+        }
+      }
+      top = Math.min(top, size.height - h - 4)
+      if (l.tone === 'folder') placed.push({ x: left, y: top, w, h })
+      el.style.transform = `translate(${left}px, ${top}px)`
       el.style.opacity = behind ? '0' : '1'
     }
   })
