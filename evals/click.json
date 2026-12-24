@@ -1,0 +1,102 @@
+[
+  {
+    "question": "How does it warn when a command being used is on its way out?",
+    "path": "src/click/core.py",
+    "contains": "def _format_deprecated_label("
+  },
+  {
+    "question": "How does it make sure cleanup functions run when a command finishes?",
+    "path": "src/click/core.py",
+    "contains": "def call_on_close("
+  },
+  {
+    "question": "What works out the full name shown in usage text, including parent commands?",
+    "path": "src/click/core.py",
+    "contains": "def command_path("
+  },
+  {
+    "question": "How is the right subcommand picked from what the user typed?",
+    "path": "src/click/core.py",
+    "contains": "def resolve_command("
+  },
+  {
+    "question": "How are several command groups merged into one?",
+    "path": "src/click/core.py",
+    "contains": "class CommandCollection("
+  },
+  {
+    "question": "How does a setting get its value from the shell environment?",
+    "path": "src/click/core.py",
+    "contains": "def resolve_envvar_value("
+  },
+  {
+    "question": "Where does it ask the user for a missing option?",
+    "path": "src/click/core.py",
+    "contains": "def prompt_for_value("
+  },
+  {
+    "question": "Which code decides if a required input was left out?",
+    "path": "src/click/core.py",
+    "contains": "def value_is_missing("
+  },
+  {
+    "question": "Where is the list of subcommands written into the help page?",
+    "path": "src/click/core.py",
+    "contains": "def format_commands("
+  },
+  {
+    "question": "How is a long help text cut down to a short summary?",
+    "path": "src/click/utils.py",
+    "contains": "def _make_default_short_help("
+  },
+  {
+    "question": "How does it expand wildcards on Windows?",
+    "path": "src/click/utils.py",
+    "contains": "def _expand_args("
+  },
+  {
+    "question": "How is a file opened only when it is first needed?",
+    "path": "src/click/utils.py",
+    "contains": "class _LazyFile"
+  },
+  {
+    "question": "How are yes and no style words turned into true or false?",
+    "path": "src/click/types.py",
+    "contains": "def str_to_bool("
+  },
+  {
+    "question": "How does it try different layouts when reading a date?",
+    "path": "src/click/types.py",
+    "contains": "def _try_to_convert_date("
+  },
+  {
+    "question": "How are out-of-range numbers pushed back to the nearest allowed value?",
+    "path": "src/click/types.py",
+    "contains": "def _clamp("
+  },
+  {
+    "question": "How does it choose a type when the developer did not give one?",
+    "path": "src/click/types.py",
+    "contains": "def _guess_type("
+  },
+  {
+    "question": "How does it ask a yes or no question?",
+    "path": "src/click/termui.py",
+    "contains": "def confirm("
+  },
+  {
+    "question": "How is long output shown one screen at a time?",
+    "path": "src/click/termui.py",
+    "contains": "def echo_via_pager("
+  },
+  {
+    "question": "How are colours stripped out of text?",
+    "path": "src/click/termui.py",
+    "contains": "def unstyle("
+  },
+  {
+    "question": "How does it hide a password if it shows up in an error?",
+    "path": "src/click/termui.py",
+    "contains": "def _mask_hidden_input("
+  }
+]

@@ -1,0 +1,102 @@
+[
+  {
+    "question": "When is the login information dropped as a request moves to a different host?",
+    "path": "src/requests/sessions.py",
+    "contains": "def should_strip_auth("
+  },
+  {
+    "question": "How does a POST become a GET after the server sends you elsewhere?",
+    "path": "src/requests/sessions.py",
+    "contains": "def rebuild_method("
+  },
+  {
+    "question": "What stops an endless chain of redirects?",
+    "path": "src/requests/sessions.py",
+    "contains": "TooManyRedirects("
+  },
+  {
+    "question": "How is the right transport picked for a URL?",
+    "path": "src/requests/sessions.py",
+    "contains": "def get_adapter("
+  },
+  {
+    "question": "How are session defaults combined with values passed to a single call?",
+    "path": "src/requests/sessions.py",
+    "contains": "def merge_setting("
+  },
+  {
+    "question": "Where are TLS certificates checked before connecting?",
+    "path": "src/requests/adapters.py",
+    "contains": "def cert_verify("
+  },
+  {
+    "question": "Where are low-level network errors turned into the library's own exceptions?",
+    "path": "src/requests/adapters.py",
+    "contains": "raise ConnectTimeout("
+  },
+  {
+    "question": "How is a raw urllib3 reply turned into the object users receive?",
+    "path": "src/requests/adapters.py",
+    "contains": "def build_response("
+  },
+  {
+    "question": "How is a username and password encoded into a header?",
+    "path": "src/requests/auth.py",
+    "contains": "def _basic_auth_str("
+  },
+  {
+    "question": "What happens when the server rejects a digest login attempt?",
+    "path": "src/requests/auth.py",
+    "contains": "def handle_401("
+  },
+  {
+    "question": "How does it read saved credentials from a file in the home directory?",
+    "path": "src/requests/utils.py",
+    "contains": "def get_netrc_auth("
+  },
+  {
+    "question": "How does it decide whether a host should skip the proxy?",
+    "path": "src/requests/utils.py",
+    "contains": "def should_bypass_proxies("
+  },
+  {
+    "question": "How is the size of an upload worked out?",
+    "path": "src/requests/utils.py",
+    "contains": "def super_len("
+  },
+  {
+    "question": "How does it detect which Unicode variant a JSON body uses?",
+    "path": "src/requests/utils.py",
+    "contains": "def guess_json_utf("
+  },
+  {
+    "question": "Where are illegal characters in header values rejected?",
+    "path": "src/requests/utils.py",
+    "contains": "def _validate_header_part("
+  },
+  {
+    "question": "How are file uploads turned into a multipart body?",
+    "path": "src/requests/models.py",
+    "contains": "def _encode_files("
+  },
+  {
+    "question": "Which code raises an error for 4xx and 5xx replies?",
+    "path": "src/requests/models.py",
+    "contains": "def raise_for_status("
+  },
+  {
+    "question": "How can a large download be read piece by piece?",
+    "path": "src/requests/models.py",
+    "contains": "def iter_content("
+  },
+  {
+    "question": "How are international domain names converted?",
+    "path": "src/requests/models.py",
+    "contains": "def _get_idna_encoded_host("
+  },
+  {
+    "question": "How do header lookups ignore upper and lower case?",
+    "path": "src/requests/structures.py",
+    "contains": "class CaseInsensitiveDict("
+  }
+]
