@@ -79,8 +79,15 @@ code, .mono, .code-body, .answer-code { font-family: 'JetBrains Mono', ui-monosp
 .examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .home-map { flex: 1 1 460px; padding: 12px; }
 .map-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; padding: 4px 6px 8px; }
-.facts { max-width: 1280px; margin: 0 auto; padding: 0 32px 48px; display: flex; flex-wrap: wrap; gap: 16px; }
-.facts div { flex: 1 1 240px; display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 16px; }
+.facts { max-width: 1280px; margin: 0 auto; padding: 8px 32px 56px; display: flex; flex-direction: column; gap: 14px; }
+.fact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.fact { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+.fact-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 500; }
+.fact-number { margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 40px; line-height: 1; letter-spacing: -0.01em; }
+.fact-text { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.stack { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stack li { font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); }
+.facts-note { margin: 0; }
 
 /* Map */
 .map { width: 100%; height: clamp(320px, 52vh, 560px); border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at center, #111a33 0%, var(--bg) 70%); }

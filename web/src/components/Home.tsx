@@ -103,11 +103,40 @@ export function Home({ repos, repo, map, question, show3d, reducedMotion, loadEr
           </section>
         )}
       </main>
-      <footer className="facts">
-        <div><strong>Search by meaning</strong><span className="muted small">Finds the right code in the top 6 results for 88% of 40 test questions.</span></div>
-        <div><strong>Cited answers</strong><span className="muted small">Every claim links to the lines it came from, and citations are checked.</span></div>
-        <div><strong>Open source</strong><span className="muted small">Python, LangChain, Pinecone and Gemini.</span></div>
-      </footer>
+      <section className="facts" aria-labelledby="facts-title">
+        <h2 id="facts-title" className="label">How well it works</h2>
+        <div className="fact-grid">
+          <article className="fact">
+            <div className="fact-top">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M13 13 L17 17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+              <span>Search by meaning</span>
+            </div>
+            <p className="fact-number cyan">88%</p>
+            <p className="fact-text">of 40 test questions found the right code in the top 6 results. Keyword search alone found 30%.</p>
+          </article>
+          <article className="fact">
+            <div className="fact-top">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 L8 14.5 L16 5.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span>Cited answers</span>
+            </div>
+            <p className="fact-number amber">10 / 10</p>
+            <p className="fact-text">graded answers were correct and cited the right function. Every citation is checked against the code the agent read.</p>
+          </article>
+          <article className="fact">
+            <div className="fact-top">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 6 L3 10 L7 14 M13 6 L17 10 L13 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <span>Open source</span>
+            </div>
+            <ul className="stack" aria-label="Built with">
+              {['Python', 'LangChain', 'Pinecone', 'Gemini', 'FastAPI', 'React', 'Three.js'].map((t) => <li key={t}>{t}</li>)}
+            </ul>
+            <p className="fact-text">Read the code, the test questions and every graded answer <a href="https://github.com/vaibhavmujumdar08/codebase-qa">on GitHub</a>.</p>
+          </article>
+        </div>
+        <p className="muted small facts-note">
+          Measured on psf/requests and pallets/click. <a href="https://github.com/vaibhavmujumdar08/codebase-qa#results">How it was measured</a>
+        </p>
+      </section>
     </>
   )
 }
