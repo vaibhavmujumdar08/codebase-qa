@@ -7,12 +7,15 @@ from pathlib import Path
 
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
+from langgraph.errors import GraphRecursionError
 
 from .repo import resolve_inside
 from .search import Searcher
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MAX_STEPS = 16  # each search or read uses two steps, so a question stays cheap
+# The free tier allows 15 requests a minute per model; stay a little under it.
+REQUESTS_PER_MINUTE = int(os.getenv("GEMINI_RPM", "12"))
+MAX_STEPS = 24  # each search or read uses two steps, so about 11 tool calls
 MAX_READ_LINES = 200
 
 PROMPT = """You answer questions about one code repository.
@@ -30,6 +33,14 @@ PROMPT = """You answer questions about one code repository.
 _CITATION = re.compile(r"([\w@./+()\[\]-]*[\w)\]]\.\w+):(\d+)(?:-(\d+))?")
 
 
+def citations(answer: str) -> list[tuple[str, int, int]]:
+    """Every [path:start-end] reference in an answer, as (path, start, end)."""
+    return [
+        (match[1].lstrip("["), int(match[2]), int(match[3] or match[2]))
+        for match in _CITATION.finditer(answer)
+    ]
+
+
 @dataclass
 class Evidence:
     """The lines the agent has actually been shown, used to check citations."""
@@ -42,12 +53,10 @@ class Evidence:
     def unsupported(self, answer: str) -> list[str]:
         """Return citations that point at lines the agent never saw."""
         bad = []
-        for match in _CITATION.finditer(answer):
-            path, start = match[1].lstrip("["), int(match[2])
-            end = int(match[3] or start)
+        for path, start, end in citations(answer):
             seen = self.seen.get(path, set())
             if end < start or not (start in seen and end in seen):
-                bad.append(f"{path}:{match[2]}" + (f"-{match[3]}" if match[3] else ""))
+                bad.append(f"{path}:{start}" + (f"-{end}" if end != start else ""))
         return list(dict.fromkeys(bad))
 
 
@@ -94,18 +103,29 @@ def make_tools(root: Path, searcher: Searcher, evidence: Evidence) -> list:
 
 
 def gemini() -> BaseChatModel:
+    from langchain_core.rate_limiters import InMemoryRateLimiter
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    return ChatGoogleGenerativeAI(model=MODEL, max_retries=2, timeout=60)
+    limiter = InMemoryRateLimiter(
+        requests_per_second=REQUESTS_PER_MINUTE / 60,
+        check_every_n_seconds=0.2,
+        max_bucket_size=1,  # no bursts: spread calls evenly
+    )
+    return ChatGoogleGenerativeAI(
+        model=MODEL, max_retries=2, timeout=60, rate_limiter=limiter
+    )
 
 
 def ask(question: str, root: Path, searcher: Searcher, model: BaseChatModel) -> Answer:
     evidence = Evidence()
     tools = make_tools(root, searcher, evidence)
     agent = create_agent(model, tools, system_prompt=PROMPT)
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": question}]},
-        {"recursion_limit": MAX_STEPS},
-    )
+    try:
+        result = agent.invoke(
+            {"messages": [{"role": "user", "content": question}]},
+            {"recursion_limit": MAX_STEPS},
+        )
+    except GraphRecursionError:
+        return Answer("No answer: stopped after too many searches.", [])
     text = result["messages"][-1].text
     return Answer(text, evidence.unsupported(text))

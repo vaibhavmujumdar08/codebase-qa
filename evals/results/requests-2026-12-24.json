@@ -1,0 +1,62 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "summary": {
+    "correct": 1.0,
+    "correct_or_partial": 1.0,
+    "cited_target": 1.0,
+    "with_unsupported_citations": 0.0
+  },
+  "judge_rejects_mismatches": 1.0,
+  "results": [
+    {
+      "question": "When is the login information dropped as a request moves to a different host?",
+      "target": "src/requests/sessions.py:154-184",
+      "answer": "Login information (the `Authorization` header) is dropped when a request redirects to a different host (i.e., when `old_parsed.hostname != new_parsed.hostname`) [src/requests/sessions.py:154-159].",
+      "verdict": "correct",
+      "reason": "The answer accurately identifies that the login information is dropped when the hostname changes, matching the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 18.5
+    },
+    {
+      "question": "How does a POST become a GET after the server sends you elsewhere?",
+      "target": "src/requests/sessions.py:370-392",
+      "answer": "When a server responds to a `POST` request with specific redirect status codes (such as `302 Found`, `303 See Other`, or historically `301 Moved Permanently`), the client library changes the subsequent redirected request into a `GET` request. \n\nIn `requests`, this redirection and method transformation happen inside the `resolve_redirects` and `rebuild_method` functions in `src/requests/sessions.py`:\n\n1. **Detecting Redirection & Changing the Method:**\n   When a response is received, `rebuild_method` checks the response status code. If it is a `303 See Other`, a `302 Found`, or a `301 Moved Permanently` (when responding to a `POST`), it overrides the request method to `\"GET\"` [src/requests/sessions.py:378-391]:\n   ```python\n   if response.status_code == codes.see_other and method != \"HEAD\":\n       method = \"GET\"\n\n   if response.status_code == codes.found and method != \"HEAD\":\n       method = \"GET\"\n\n   if response.status_code == codes.moved and method == \"POST\":\n       method = \"GET\"\n   ```\n   This updated method is then assigned to the prepared request [src/requests/sessions.py:392]:\n   ```python\n   prepared_request.method = method\n   ```\n\n2. **Dropping the Request Body and Payload Headers:**\n   Because a `GET` request does not include a request body, `resolve_redirects` strips the body and body-describing headers (like `Content-Length`, `Content-Type`, and `Transfer-Encoding`) for any redirect except `307 Temporary Redirect` or `308 Permanent Redirect` [src/requests/sessions.py:250-259]:\n   ```python\n   if resp.status_code not in (\n       codes.temporary_redirect,\n       codes.permanent_redirect,\n   ):\n       purged_headers = (\"Content-Length\", \"Content-Type\", \"Transfer-Encoding\")\n       for header in purged_headers:\n           prepared_request.headers.pop(header, None)\n       prepared_request.body = None\n   ```",
+      "verdict": "correct",
+      "reason": "The answer accurately explains how specific status codes trigger method changes and body stripping based on the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 25.2
+    },
+    {
+      "question": "What stops an endless chain of redirects?",
+      "target": "src/requests/sessions.py:186-265",
+      "answer": "An endless chain of redirects is stopped by `max_redirects` (a limit on the number of followed redirects), which raises a `TooManyRedirects` exception [src/requests/sessions.py:216-219].",
+      "verdict": "correct",
+      "reason": "The answer correctly identifies that max_redirects stops endless redirects by raising a TooManyRedirects exception.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 13.3
+    },
+    {
+      "question": "How is the right transport picked for a URL?",
+      "target": "src/requests/sessions.py:870-881",
+      "answer": "The transport adapter for a given URL is picked by a session using a longest prefix match against the adapters registered (mounted) on that session [docs/user/advanced.rst:993-996, src/requests/sessions.py:870-878].\n\nSpecifically, `Session.get_adapter(url)` iterates through the session's mounted adapters and returns the adapter whose registered prefix matches the start of the URL (case-insensitively) [src/requests/sessions.py:870-878]:\n\n```python\n        for prefix, adapter in self.adapters.items():\n            if url.lower().startswith(prefix.lower()):\n                return adapter\n```\n\nIf no matching adapter is found, it raises an `InvalidSchema` exception [src/requests/sessions.py:880-881].",
+      "verdict": "correct",
+      "reason": "The answer accurately describes how the transport adapter is picked by iterating through prefixes and matching the URL, which matches the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 16.2
+    },
+    {
+      "question": "How are session defaults combined with values passed to a single call?",
+      "target": "src/requests/sessions.py:76-105",
+      "answer": "Session defaults are combined with arguments passed to a single request call (such as `Session.get()` or `Session.request()`) inside `Session.prepare_request()` using `merge_setting()`, `merge_hooks()`, and `merge_cookies()` [src/requests/sessions.py:511-554].\n\nHere is how specific settings are combined:\n\n* **Dictionaries (Headers, Params, Auth)**: \n  `merge_setting()` takes the session setting and the request setting (if both are mappings) and updates the session values with the request-specific values. Any key set to `None` in the request-specific call is removed [src/requests/sessions.py:76-105].\n  * *Headers* are merged using a `CaseInsensitiveDict` [src/requests/sessions.py:548].\n  * *Params* and *Auth* are merged using `OrderedDict` [src/requests/sessions.py:77, 550-551].\n\n* **Cookies**: \n  Cookies are combined using `merge_cookies()`. Session cookies and request-specific cookies (which can be a dictionary or a `CookieJar`) are merged into a new `RequestsCookieJar` so that request-specific cookies supplement or override session defaults [src/requests/sessions.py:531-533, 604-625].\n\n* **Hooks**: \n  `merge_hooks()` combines session hooks and request hooks, falling back to one if the other is empty or `None` [src/requests/sessions.py:108-124, 553].\n\n* **Other Settings (Proxies, Stream, Verify, Cert)**: \n  `merge_setting()` checks if either value is `None` or not a mapping. If non-mapping settings (like `verify` or `stream`) are provided in the single call, they override the session defaults; otherwise, the session defaults are retained [src/requests/sessions.py:76-94, 863-866].",
+      "verdict": "correct",
+      "reason": "The answer accurately describes how session defaults are combined with request-specific settings using merge functions and correctly details the behavior for dictionaries, cookies, hooks, and non-mapping settings.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 24.0
+    }
+  ]
+}

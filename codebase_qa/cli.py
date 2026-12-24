@@ -50,17 +50,43 @@ def index(url: str) -> None:
         print("PINECONE_API_KEY is not set, so only keyword search is available.")
 
 
+def _grade(args, root: Path, chunks: list[Chunk], searcher: Searcher) -> None:
+    from .agent import MODEL, ask, gemini
+    from .grade import check_judge, grade, make_judge, save, summarize
+
+    questions = json.loads(args.questions.read_text())[: args.limit]
+    model = gemini()  # one model, so the agent and the judge share the rate limit
+    judge = make_judge(model)
+    results = grade(
+        questions,
+        chunks,
+        ask=lambda q: ask(q, root, searcher, model),
+        judge=judge,
+        on_result=lambda done: save(args.questions.stem, MODEL, done),  # keep progress
+    )
+    summary = summarize(results)
+    print("\n" + "  ".join(f"{k.replace('_', ' ')}: {v:.0%}" for k, v in summary.items()))
+    print("\nChecking the judge with deliberately mismatched answers:")
+    rejected = check_judge(results, questions, chunks, judge)
+    print(f"judge rejected {rejected:.0%} of mismatched answers")
+    print("Saved to", save(args.questions.stem, MODEL, results, rejected))
+
+
 def main() -> None:
     default = "vector" if os.getenv("PINECONE_API_KEY") else "keyword"
     parser = argparse.ArgumentParser(prog="codebase_qa", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("index", "search", "ask", "eval"):
+    for name in ("index", "search", "ask", "eval", "grade"):
         command = commands.add_parser(name)
         command.add_argument("url", help="public GitHub repository URL")
         if name in ("search", "ask"):
             command.add_argument("text", help="what to search for or ask")
-        if name == "eval":
+        if name in ("eval", "grade"):
             command.add_argument("questions", type=Path, help="JSON question file")
+        if name == "grade":
+            command.add_argument(
+                "--limit", type=int, default=10, help="questions to grade (default 10)"
+            )
         if name != "index":
             command.add_argument(
                 "--mode", choices=("keyword", "vector", "hybrid"), default=default
@@ -73,7 +99,7 @@ def main() -> None:
         root, chunks = _load(args.url)
     except ValueError as error:
         sys.exit(str(error))
-    if args.command == "ask" and not os.getenv("GOOGLE_API_KEY"):
+    if args.command in ("ask", "grade") and not os.getenv("GOOGLE_API_KEY"):
         sys.exit("Set GOOGLE_API_KEY in .env to ask questions.")
     if args.mode != "keyword" and not os.getenv("PINECONE_API_KEY"):
         sys.exit("Set PINECONE_API_KEY in .env, or use --mode keyword.")
@@ -84,6 +110,8 @@ def main() -> None:
             print(chunk.location, chunk.name)
     elif args.command == "eval":
         evaluate(json.loads(args.questions.read_text()), searcher)
+    elif args.command == "grade":
+        _grade(args, root, chunks, searcher)
     else:
         from langchain_core.exceptions import ModelError
 

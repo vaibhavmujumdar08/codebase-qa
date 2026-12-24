@@ -28,6 +28,7 @@ Code from the repos you index is sent to Pinecone and Gemini, so use public ones
     python -m codebase_qa search https://github.com/psf/requests "netrc"
     python -m codebase_qa ask https://github.com/psf/requests "How are redirects limited?"
     python -m codebase_qa eval https://github.com/psf/requests evals/requests.json
+    python -m codebase_qa grade https://github.com/psf/requests evals/requests.json --limit 5
 
 `index`, `search` and `eval` work without keys, using keyword search only. Add
 `--mode keyword`, `vector` or `hybrid` to compare them.
@@ -35,6 +36,8 @@ Code from the repos you index is sent to Pinecone and Gemini, so use public ones
 The default model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` in `.env` to change it.
 
 ## Results
+
+### Search
 
 40 plain-English questions, 20 each about `psf/requests` (76dfda3) and
 `pallets/click` (656c391), worded to avoid the names of the functions that answer
@@ -51,9 +54,42 @@ Lowering the keyword weight narrowed the gap without closing it. Vector search a
 found all 40 functions in its top 3 when asked about them by name, which is where
 keyword search was meant to help.
 
-Limits: the set is small, one person wrote it, and it measures search, not whether the
-final answer is right. The citation check confirms that the agent saw the lines it
-cites, not that it understood them.
+### Answers
+
+`grade` asks the agent each question, then checks the final answer two ways:
+
+- **Citation:** does it cite lines inside the function that answers the question?
+  This is an exact check.
+- **Correctness:** Gemini compares the answer with that function's code and says
+  correct, partial or wrong, with a reason.
+
+A judge that only ever says "correct" would be useless, so `grade` also shows it each
+answer next to a *different* question's code. A fair judge should reject every one.
+
+On the first 5 questions of each set (10 in all), with `gemini-3.5-flash-lite`:
+
+| Check | Result |
+|---|---|
+| Judged correct | 10 / 10 |
+| Cited the right function | 10 / 10 |
+| Cited lines it never saw | 0 / 10 |
+| Mismatched answers the judge rejected | 10 / 10 |
+
+I also checked several answers against the code by hand and agreed with the verdicts.
+Answers took 12 to 46 seconds each.
+
+Full answers and verdicts are in `evals/results/`.
+
+### Limits
+
+- **Small sample:** 40 search questions and 10 graded answers, all written by one person.
+  10 out of 10 says the agent handles questions like these, not that it never fails.
+- **Same model as judge:** Gemini grades Gemini's answers. The mismatch check shows the
+  judge can reject, but it may still be lenient on subtle mistakes.
+- **Citation format:** a grouped citation like `[a.py:10-12, 40-45]` has its second range
+  ignored by the citation check, because the range has no file name.
+- **Free tier:** Gemini allows 15 requests a minute, so calls are spaced out
+  (`GEMINI_RPM`, default 12). One question uses several calls.
 
 ## Tests
 

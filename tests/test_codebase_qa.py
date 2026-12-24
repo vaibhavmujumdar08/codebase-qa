@@ -202,3 +202,80 @@ def test_vector_search_uploads_in_batches_and_maps_hits_back(monkeypatch):
     store.upload()
     assert sent == [("repo", 96), ("repo", 4)]
     assert store.search("q", 2) == [chunks[99], chunks[0]]
+
+
+# Grading answers
+
+
+from codebase_qa.agent import Answer, citations  # noqa: E402
+from codebase_qa.grade import Verdict, cites, grade, summarize, target_span  # noqa: E402
+
+
+def test_citations_are_parsed_with_ranges():
+    text = "See [a.py:3-5] and [b/c.ts:9]."
+    assert citations(text) == [("a.py", 3, 5), ("b/c.ts", 9, 9)]
+
+
+def test_target_span_covers_every_chunk_with_the_expected_code():
+    chunks = [
+        Chunk("a.py", 1, 80, "big", "def big():\n    x = 1"),
+        Chunk("a.py", 71, 120, "big", "    x = 1\n    return x"),
+        Chunk("b.py", 1, 5, "other", "x = 1"),
+    ]
+    question = {"path": "a.py", "contains": "x = 1"}
+    assert target_span(question, chunks) == (1, 120)
+    with pytest.raises(ValueError):
+        target_span({"path": "a.py", "contains": "missing"}, chunks)
+
+
+def test_a_citation_counts_only_if_it_overlaps_the_target():
+    assert cites("[a.py:10-12]", "a.py", 12, 20)
+    assert not cites("[a.py:1-11]", "a.py", 12, 20)
+    assert not cites("[b.py:12]", "a.py", 12, 20)
+
+
+def test_grade_records_verdict_citation_and_judge_input():
+    chunks = [Chunk("pay.py", 1, 2, "retry", "def retry():\n    return 3")]
+    questions = [{"question": "How many retries?", "path": "pay.py", "contains": "return 3"}]
+    seen = {}
+
+    def judge(question, location, code, answer):
+        seen.update(location=location, code=code)
+        return Verdict(verdict="correct", reason="Matches.")
+
+    results = grade(
+        questions,
+        chunks,
+        ask=lambda q: Answer("Three [pay.py:2].", []),
+        judge=judge,
+    )
+    assert seen == {"location": "pay.py:1-2", "code": "def retry():\n    return 3"}
+    assert (results[0].verdict, results[0].cited_target) == ("correct", True)
+    assert summarize(results)["correct"] == 1.0
+
+
+def test_agent_that_never_stops_gives_a_no_answer(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1\n")
+    call = {"name": "search_code", "args": {"query": "x"}, "id": "1"}
+    endless = iter(lambda: AIMessage("", tool_calls=[call]), None)
+    answer = ask("q", tmp_path, KeywordSearch([]), ScriptedModel(messages=endless))
+    assert answer.text.startswith("No answer")
+
+
+def test_check_judge_pairs_each_answer_with_another_question():
+    from codebase_qa.grade import Graded, check_judge
+
+    chunks = [Chunk("a.py", 1, 1, "f", "one"), Chunk("b.py", 1, 1, "g", "two")]
+    questions = [
+        {"question": "q1", "path": "a.py", "contains": "one"},
+        {"question": "q2", "path": "b.py", "contains": "two"},
+    ]
+    results = [Graded(q["question"], "", f"answer {i}", "correct", "", True, [], 0) for i, q in enumerate(questions)]
+    pairs = []
+
+    def judge(question, location, code, answer):
+        pairs.append((question, answer))
+        return Verdict(verdict="wrong", reason="")
+
+    assert check_judge(results, questions, chunks, judge) == 1.0
+    assert pairs == [("q2", "answer 0"), ("q1", "answer 1")]

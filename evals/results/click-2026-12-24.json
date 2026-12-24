@@ -1,0 +1,62 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "summary": {
+    "correct": 1.0,
+    "correct_or_partial": 1.0,
+    "cited_target": 1.0,
+    "with_unsupported_citations": 0.0
+  },
+  "judge_rejects_mismatches": 1.0,
+  "results": [
+    {
+      "question": "How does it warn when a command being used is on its way out?",
+      "target": "src/click/core.py:133-138",
+      "answer": "When a command (or parameter like an option or argument) is marked as deprecated (`deprecated=True` or `deprecated=\"reason\"`), Click warns users in two main ways:\n\n1. **During Invocation (Runtime Warning):**\n   When a deprecated command is invoked, Click prints a warning message to standard error (styled in red) [src/click/core.py:1842-1849]:\n   ```python\n   DeprecationWarning: The command 'name' is deprecated. [extra_message]\n   ```\n   If a custom string is passed to `deprecated`, it is appended as an extra message [src/click/core.py:141-147, 1843-1847].\n\n2. **In Help Text:**\n   When a user requests the help screen (`--help`), deprecated commands and parameters automatically display a `(DEPRECATED)` label (along with any custom reason provided) in their help text [src/click/core.py:133-138, tests/test_commands.py:635-644, tests/test_options.py:59-70].",
+      "verdict": "correct",
+      "reason": "The answer accurately describes how deprecations are formatted in help text and correctly aligns with the reference implementation.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 32.1
+    },
+    {
+      "question": "How does it make sure cleanup functions run when a command finishes?",
+      "target": "src/click/core.py:692-702",
+      "answer": "Click ensures cleanup functions run when a command finishes by using Python's context manager protocol (`__enter__`/`__exit__`) on the command's `Context` object [src/click/core.py:569-580, src/click/core.py:663-690].\n\nSpecifically:\n- Resources and cleanup callbacks are registered on the context using `ctx.with_resource()` or `ctx.call_on_close()`, which store them inside a `contextlib.ExitStack` (`self._exit_stack`) [src/click/core.py:692-709, src/click/core.py:663-690].\n- When a command runs, its context is used as a context manager (often via a `with ctx:` block in methods like `invoke`) [src/click/core.py:921].\n- When the `with` block exits, the context's `__exit__` method is called, which unwinds the exit stack (`_close_with_exception_info`) and executes all registered callbacks and context manager teardowns [src/click/core.py:569-578, src/click/core.py:711-723]. \n- If `ctx.exit()` is called explicitly, it immediately invokes `self.close()` to run these cleanups before raising an exit exception [src/click/core.py:834-842].",
+      "verdict": "correct",
+      "reason": "The answer accurately describes how cleanup functions are registered and executed using Python's context manager protocol and contextlib.ExitStack as shown in the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 46.1
+    },
+    {
+      "question": "What works out the full name shown in usage text, including parent commands?",
+      "target": "src/click/core.py:729-746",
+      "answer": "The `command_path` property on `Context` works out the full name (or path) shown in usage text, combining the info names of the chain of contexts to the root and including parent command parameters [src/click/core.py:729-746].",
+      "verdict": "correct",
+      "reason": "The answer accurately describes the 'command_path' property and its functionality based on the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 12.8
+    },
+    {
+      "question": "How is the right subcommand picked from what the user typed?",
+      "target": "src/click/core.py:2495-2522",
+      "answer": "In Click, the right subcommand is picked from the user-typed arguments by a `Group` using its `resolve_command` method [src/click/core.py:2495-2522]. \n\nHere is how the process works step by step:\n\n1. **Extracting the Token:** When a group executes its `invoke()` method, it takes the first remaining argument from `ctx.args` as the subcommand name (e.g., `args[0]`) [src/click/core.py:2455, 2477, 2498].\n2. **Exact Lookup:** It calls `self.get_command(ctx, name)`, which looks up the name in the group's internal dictionary of registered commands (`self.commands.get(cmd_name)`) [src/click/core.py:2382-2386, 2499].\n3. **Normalized Lookup:** If an exact match is not found and `ctx.token_normalize_func` is set (e.g., for case-insensitive matching), Click normalizes the token and tries `get_command` again [src/click/core.py:2502-2504].\n4. **Error Handling:** If no matching command is found, Click raises a `NoSuchCommand` error (listing possible matches) unless resilient parsing is enabled [src/click/core.py:2506-2520].\n5. **Advancing Arguments:** If a command is found, `resolve_command` returns the command name, the `Command` object, and the remaining arguments (`args[1:]`) for the subcommand to process [src/click/core.py:2522].",
+      "verdict": "correct",
+      "reason": "The answer accurately and comprehensively describes how the right subcommand is picked based on the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 41.8
+    },
+    {
+      "question": "How are several command groups merged into one?",
+      "target": "src/click/core.py:2544-2599",
+      "answer": "Command groups are merged into one using **`CommandCollection`**, which is a special type of `Group` that looks up subcommands across multiple registered source groups [src/click/core.py:2544-2549].\n\n### How it works:\n1. It flattens commands from multiple groups into a single parent group [src/click/core.py:2547-2549].\n2. When a command is looked up, it checks the main group first and then iterates through each registered source group in order [src/click/core.py:2576-2591].\n3. It combines the list of available commands from all sources for help output and completion [src/click/core.py:2593-2599].\n\n### Example usage:\n```python\nimport click\n\n@click.group()\ndef cli1():\n    pass\n\n@cli1.command()\ndef sub1():\n    print(\"sub1\")\n\n@click.group()\ndef cli2():\n    pass\n\n@cli2.command()\ndef sub2():\n    print(\"sub2\")\n\n# Merge cli1 and cli2 into a single group/cli\ncli = click.CommandCollection(sources=[cli1, cli2])\n\nif __name__ == \"__main__\":\n    cli()\n```",
+      "verdict": "correct",
+      "reason": "The answer accurately explains that command groups are merged using CommandCollection and correctly describes its functionality and usage according to the reference code.",
+      "cited_target": true,
+      "unsupported": [],
+      "seconds": 16.6
+    }
+  ]
+}
